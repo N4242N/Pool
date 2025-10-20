@@ -30,7 +30,7 @@ html, body {
 
 .game {
   width: 100%;
-  max-width: 780px;
+  max-width: 600px;
   aspect-ratio: 4/3;
   position: relative;
   border-radius: 14px;
@@ -196,6 +196,34 @@ footer {
   transition: background-color 1s ease; /* <- ici, transition douce */
 }
 
+.hud {
+  display: none;
+}
+
+.powerbar 
+.power {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #0f0, #f00);
+  transition: width 0.05s;
+}
+
+@media(max-width: 480px){
+  .info-bar {
+    font-size: 12px;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .captured-balls span.ball {
+    width: 16px;
+    height: 16px;
+  }
+  .controls .powerbar {
+    width: 90px;
+  }
+}
+
+
 </style>
 </head>
 <body>
@@ -283,7 +311,7 @@ class Ball{
       ctx.fillText('8',this.x,this.y);
     }
     if(this.img){
-      ctx.drawImage(this.img,this.x-17,this.y-21,35,35);
+      ctx.drawImage(this.img,this.x-14,this.y-15,25,25);
     } else if(!this.isBlack){
       ctx.strokeStyle='#ccc';
       ctx.lineWidth=2;
@@ -313,19 +341,19 @@ function tableRect(){ return {x:TABLE_PADDING, y:TABLE_PADDING, w:canvas.width/D
 function setup(){
   balls=[]; capturedBalls={1:[],2:[]}; currentPlayer=1;
   const tr = tableRect();
-  cueBall = new Ball(tr.x + tr.w*0.2, tr.y + tr.h/2, 20, null, true);
+  cueBall = new Ball(tr.x + tr.w*0.2, tr.y + tr.h/2, 10, null, true);
   balls.push(cueBall);
 
   const startX = tr.x + tr.w*0.6;
   const startY = tr.y + tr.h/2;
-  const spacing = 40 * 1.02;
+  const spacing = 32;
   let num=0;
   for(let row=0; row<5; row++){
     for(let i=0;i<=row;i++){
       const x = startX + row*spacing*0.87;
       const y = startY - row*spacing*0.5 + i*spacing;
-      if(row===2 && i===1) balls.push(new Ball(x,y,20,null,false,true));
-      else if(num<ballOrder.length) balls.push(new Ball(x,y,20,ballOrder[num++]));
+      if(row===2 && i===1) balls.push(new Ball(x,y,15,null,false,true));
+      else if(num<ballOrder.length) balls.push(new Ball(x,y,15,ballOrder[num++]));
     }
   }
 
@@ -433,29 +461,53 @@ function switchPlayerLogic(){
 }
 
 // ===== POINTER EVENTS =====
+function getEventPos(e){
+  if(e.touches && e.touches.length>0) return {x: e.touches[0].clientX, y: e.touches[0].clientY};
+  return {x: e.clientX, y: e.clientY};
+}
+
 canvas.addEventListener('pointerdown', e=>{
   if(anyBallMoving()) return;
-  pointerDown=true; aiming=true;
+  pointerDown=true;
+  aiming=true;
+  const pos = getEventPos(e);
+  aimVector.x = pos.x - cueBall.x;
+  aimVector.y = pos.y - cueBall.y;
 });
 
 canvas.addEventListener('pointermove', e=>{
   if(!pointerDown) return;
-  aimVector.x = e.clientX - cueBall.x;
-  aimVector.y = e.clientY - cueBall.y;
+  const pos = getEventPos(e);
+  aimVector.x = pos.x - cueBall.x;
+  aimVector.y = pos.y - cueBall.y;
 });
 
 canvas.addEventListener('pointerup', e=>{
   if(!pointerDown) return;
-  pointerDown=false; aiming=false;
-  const dx = e.clientX - cueBall.x;
-  const dy = e.clientY - cueBall.y;
+  pointerDown=false;
+  aiming=false;
+  const pos = getEventPos(e);
+  const dx = pos.x - cueBall.x;
+  const dy = pos.y - cueBall.y;
   const len = Math.hypot(dx,dy);
   if(len>0){
     const force = Math.min(1,len/150)*15;
-    cueBall.vx=(dx/len)*force; cueBall.vy=(dy/len)*force;
+    cueBall.vx=(dx/len)*force;
+    cueBall.vy=(dy/len)*force;
   }
   switchPlayerLogic();
 });
+
+// Pour mobile : empêcher le scroll
+canvas.addEventListener('touchmove', e=>{
+  e.preventDefault();
+}, { passive: false });
+
+
+// Pour mobile : empêcher le scroll en touchant le canvas
+canvas.addEventListener('touchmove', e=>{
+  e.preventDefault();
+}, { passive: false });
 
 // ===== RESET =====
 document.getElementById('resetBtn').addEventListener('click',()=>{p1score=0;p2score=0;setup();});
@@ -496,6 +548,29 @@ function updateBackgroundColor(){
     document.getElementById('turn2').textContent = 'Le3ab Sofer';
   }
 }
+
+const powerBar = document.getElementById("power");
+let power = 0;
+let charging = false;
+
+// Quand tu maintiens le clic, la puissance monte
+window.addEventListener("mousedown", () => { charging = true; });
+
+// Quand tu relâches, le tir est déclenché et la puissance retombe
+window.addEventListener("mouseup", () => {
+  charging = false;
+  power = 0; // remet à zéro après le tir
+});
+
+function updatePower() {
+  if (charging && power < 100) power += 1;
+  else if (!charging && power > 0) power -= 1;
+  
+  powerBar.style.width = power + "%";
+  requestAnimationFrame(updatePower);
+}
+
+updatePower();
 
 </script>
 </body>
